@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>My Voice — Communication Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #10141f;
+    --panel: #1a2130;
+    --text: #f5f7fb;
+    --muted: #9aa7bd;
+    --focus: #ffd166;
+    --need: #2b6cb0;
+    --need-hi: #3b82d6;
+    --comfort: #2f855a;
+    --comfort-hi: #3da56f;
+    --urgent: #c53030;
+    --urgent-hi: #e04848;
+    --social: #6b46a8;
+    --social-hi: #8259c4;
+    --answer: #3d4a63;
+    --answer-hi: #4d5d7d;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  /* ── Now-speaking bar ───────────────────────── */
+  header {
+    padding: 12px 14px;
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 70px;
+    border-bottom: 2px solid #2a3450;
+    flex-shrink: 0;
+  }
+  #lastPhrase {
+    flex: 1;
+    font-size: clamp(18px, 4vw, 26px);
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  #lastPhrase.empty { color: var(--muted); font-weight: 400; }
+  #repeatBtn {
+    flex-shrink: 0;
+    font-family: inherit;
+    font-size: clamp(15px, 3.2vw, 19px);
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--focus);
+    border: none;
+    border-radius: 14px;
+    padding: 13px 16px;
+    cursor: pointer;
+    display: none;
+  }
+  #repeatBtn.show { display: block; }
+  #repeatBtn:active { transform: scale(0.96); }
+
+  /* ── Screens ────────────────────────────────── */
+  .screen { flex: 1; overflow-y: auto; display: none; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  .yesno {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 12px 12px 0;
+    flex-shrink: 0;
+  }
+  .yesno button {
+    font-family: inherit;
+    font-size: clamp(24px, 5.5vw, 34px);
+    font-weight: 700;
+    padding: 16px 8px;
+    border: none;
+    border-radius: 18px;
+    color: #fff;
+    cursor: pointer;
+  }
+  #yesBtn { background: var(--comfort); }
+  #noBtn  { background: #7b341e; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 12px;
+    align-content: start;
+  }
+  @media (min-width: 700px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+
+  .phrase {
+    font-family: inherit;
+    border: none;
+    border-radius: 20px;
+    color: #fff;
+    cursor: pointer;
+    padding: 16px 10px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 116px;
+    text-align: center;
+    transition: transform 0.08s ease;
+    touch-action: manipulation;
+    position: relative;
+  }
+  .phrase:active { transform: scale(0.96); }
+  .phrase .icon { font-size: clamp(30px, 7vw, 44px); line-height: 1; }
+  .phrase .label {
+    font-size: clamp(16px, 3.8vw, 21px);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .phrase.speaking { outline: 5px solid var(--focus); outline-offset: -5px; }
+  .phrase .more-dot {
+    position: absolute;
+    top: 8px; right: 10px;
+    font-size: 15px;
+    opacity: 0.75;
+  }
+
+  .c-need    { background: var(--need); }
+  .c-need:active    { background: var(--need-hi); }
+  .c-comfort { background: var(--comfort); }
+  .c-comfort:active { background: var(--comfort-hi); }
+  .c-urgent  { background: var(--urgent); }
+  .c-urgent:active  { background: var(--urgent-hi); }
+  .c-social  { background: var(--social); }
+  .c-social:active  { background: var(--social-hi); }
+  .c-answer  { background: var(--answer); }
+  .c-answer:active  { background: var(--answer-hi); }
+
+  /* ── Follow-up panel ────────────────────────── */
+  .followup-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 0;
+    flex-shrink: 0;
+  }
+  .backBtn {
+    font-family: inherit;
+    font-size: clamp(17px, 4vw, 21px);
+    font-weight: 700;
+    background: var(--panel);
+    color: var(--text);
+    border: 2px solid #2a3450;
+    border-radius: 14px;
+    padding: 14px 20px;
+    cursor: pointer;
+  }
+  .followup-title {
+    font-size: clamp(17px, 4vw, 22px);
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* ── Keyboard ───────────────────────────────── */
+  #typeScreen { padding-bottom: 6px; }
+  #typedText {
+    margin: 12px;
+    background: var(--panel);
+    border: 2px solid #2a3450;
+    border-radius: 16px;
+    min-height: 76px;
+    padding: 14px;
+    font-size: clamp(22px, 5vw, 30px);
+    font-weight: 700;
+    line-height: 1.3;
+    word-break: break-word;
+    flex-shrink: 0;
+  }
+  #typedText:empty::before { content: "Type a message…"; color: var(--muted); font-weight: 400; }
+  .kb { padding: 0 8px 4px; margin-top: auto; flex-shrink: 0; }
+  .kb-row { display: flex; gap: 6px; justify-content: center; margin-bottom: 6px; }
+  .kb button {
+    font-family: inherit;
+    flex: 1;
+    max-width: 70px;
+    font-size: clamp(19px, 4.5vw, 26px);
+    font-weight: 700;
+    padding: 15px 0;
+    border: none;
+    border-radius: 12px;
+    background: var(--answer);
+    color: #fff;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .kb button:active { background: var(--answer-hi); }
+  .kb .wide { max-width: none; flex: 2.2; }
+  .kb .speakKey { background: var(--comfort); flex: 2.2; max-width: none; }
+  .kb .delKey { background: #7b341e; }
+
+  /* ── Tabs ───────────────────────────────────── */
+  nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 2px solid #2a3450;
+    flex-shrink: 0;
+  }
+  nav button {
+    font-family: inherit;
+    font-size: clamp(16px, 3.8vw, 20px);
+    font-weight: 700;
+    padding: 14px 6px;
+    border: none;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  nav button.active { background: var(--answer); color: #fff; }
+
+  button:focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .phrase, #repeatBtn { transition: none; }
+    .phrase:active, #repeatBtn:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div id="lastPhrase" class="empty" aria-live="polite">Tap any button to speak</div>
+  <button id="repeatBtn" aria-label="Say it again">Say again 🔁</button>
+</header>
+
+<!-- HOME -->
+<section id="homeScreen" class="screen active">
+  <div class="yesno">
+    <button id="yesBtn">Yes ✓</button>
+    <button id="noBtn">No ✗</button>
+  </div>
+  <div class="grid" id="homeGrid"></div>
+</section>
+
+<!-- FOLLOW-UP -->
+<section id="followupScreen" class="screen">
+  <div class="followup-head">
+    <button class="backBtn" id="fuBack">← Back</button>
+    <div class="followup-title" id="fuTitle"></div>
+  </div>
+  <div class="grid" id="fuGrid"></div>
+</section>
+
+<!-- ANSWERS -->
+<section id="answersScreen" class="screen">
+  <div class="grid" id="answersGrid"></div>
+</section>
+
+<!-- TYPE -->
+<section id="typeScreen" class="screen">
+  <div id="typedText" aria-live="polite"></div>
+  <div class="kb" id="kb"></div>
+</section>
+
+<nav>
+  <button id="tabHome" class="active">🏠 Home</button>
+  <button id="tabAnswers">💬 Answers</button>
+  <button id="tabType">⌨️ Type</button>
+</nav>
+
+<script>
+  /* ── Phrase data ─────────────────────────────
+     Each home phrase can carry "followups": the options that appear
+     right after it's spoken, so she can answer the caretaker's
+     natural next question without hunting. */
+  const PHRASES = [
+    { icon: "🚻", label: "Bathroom", say: "I need to go to the bathroom, please.", cat: "need",
+      fuTitle: "Bathroom — details", followups: [
+        { icon: "⏱️", label: "It's urgent",    say: "It's urgent, please hurry." },
+        { icon: "🕐", label: "No rush",        say: "No rush, whenever you can." },
+        { icon: "🧻", label: "Number one",     say: "Number one." },
+        { icon: "🚽", label: "Number two",     say: "Number two." },
+        { icon: "🚿", label: "Shower",         say: "I would like to take a shower, please." },
+      ]},
+    { icon: "🥤", label: "Drink", say: "I would like something to drink, please.", cat: "need",
+      fuTitle: "What kind of drink?", followups: [
+        { icon: "💧", label: "Water",          say: "Water, please." },
+        { icon: "🥤", label: "Dr Pepper",      say: "A Dr Pepper, please." },
+        { icon: "🧃", label: "Juice",          say: "Juice, please." },
+        { icon: "☕", label: "Coffee or tea",  say: "Coffee or tea, please." },
+        { icon: "🥛", label: "Milk",           say: "Milk, please." },
+        { icon: "🥤", label: "Dr Pepper",      say: "A Dr Pepper, please." },
+        { icon: "🧊", label: "Cold, with ice", say: "Cold, with ice, please." },
+        { icon: "🥢", label: "With a straw",   say: "With a straw, please." },
+      ]},
+    { icon: "🍽️", label: "Hungry", say: "I'm hungry. Could I have something to eat?", cat: "need",
+      fuTitle: "What sounds good?", followups: [
+        { icon: "🐟", label: "Salmon + baked potato",  say: "Salmon with a baked potato, please." },
+        { icon: "🥔", label: "Salmon + mashed potato", say: "Salmon with mashed potatoes, please." },
+        { icon: "🍲", label: "Potato soup",            say: "Potato soup, please." },
+        { icon: "🍅", label: "Tomato soup",            say: "Tomato soup, please." },
+        { icon: "🌮", label: "Nachos + beans",         say: "Nachos with beans, please." },
+        { icon: "🍔", label: "Nachos + Impossible",    say: "Nachos with impossible burger, please." },
+        { icon: "🥚", label: "Egg salad",              say: "Egg salad, please." },
+        { icon: "🍔", label: "A burger",               say: "A burger, please." },
+        { icon: "🍦", label: "Ice cream",              say: "Ice cream, please." },
+        { icon: "🥪", label: "Something small",        say: "Just something small, like a snack." },
+        { icon: "🤢", label: "Not that",               say: "Not that. Something else, please." },
+      ]},
+    { icon: "💊", label: "Medication", say: "I need to take my medication.", cat: "need",
+      fuTitle: "Medication — details", followups: [
+        { icon: "😣", label: "Pain medicine",   say: "My pain medicine, please." },
+        { icon: "🕐", label: "It's time",       say: "I think it's time for my scheduled medication." },
+        { icon: "💧", label: "Water with it",   say: "I'll need water to take it with." },
+        { icon: "🤔", label: "Not sure which",  say: "I'm not sure which one. Can you check my schedule?" },
+      ]},
+    { icon: "🔄", label: "Reposition me", say: "I'm uncomfortable. Please help me reposition.", cat: "comfort",
+      fuTitle: "Which way?", followups: [
+        { icon: "⬅️", label: "Onto my left",  say: "Onto my left side, please." },
+        { icon: "➡️", label: "Onto my right", say: "Onto my right side, please." },
+        { icon: "⬆️", label: "Sit me up",     say: "Sit me up more, please." },
+        { icon: "⬇️", label: "Lay me back",   say: "Lay me back down, please." },
+        { icon: "🦵", label: "My legs",       say: "It's my legs. Please adjust my legs." },
+        { icon: "🛌", label: "Fix my pillow", say: "Please fix my pillow." },
+      ]},
+    { icon: "🥶", label: "I'm cold", say: "I'm cold. Could I have a blanket?", cat: "comfort" },
+    { icon: "🥵", label: "I'm hot", say: "I'm too warm. Please help me cool down.", cat: "comfort" },
+    { icon: "😣", label: "I'm in pain", say: "I'm in pain. Please help me.", cat: "urgent",
+      fuTitle: "Where and how bad?", followups: [
+        { icon: "🧠", label: "My head",     say: "My head hurts." },
+        { icon: "🫁", label: "My chest",    say: "My chest hurts." },
+        { icon: "🤰", label: "My stomach",  say: "My stomach hurts." },
+        { icon: "🦴", label: "My back",     say: "My back hurts." },
+        { icon: "💪", label: "Arm or leg",  say: "My arm or leg hurts." },
+        { icon: "🟡", label: "A little",    say: "It hurts a little." },
+        { icon: "🟠", label: "A lot",       say: "It hurts a lot." },
+        { icon: "🔴", label: "Unbearable",  say: "The pain is unbearable. I need help now." },
+      ]},
+    { icon: "🆘", label: "Help now", say: "I need help right now. Please come quickly.", cat: "urgent" },
+    { icon: "📺", label: "TV / remote", say: "Could you turn on the TV or hand me the remote?", cat: "social" },
+    { icon: "😴", label: "I'm tired", say: "I'm tired. I'd like to rest now.", cat: "social" },
+    { icon: "💜", label: "Thank you", say: "Thank you so much.", cat: "social" },
+  ];
+
+  /* ── Universal answers: for any follow-up question a caretaker asks ── */
+  const ANSWERS = [
+    { icon: "🤷", label: "I don't know",   say: "I don't know." },
+    { icon: "🤔", label: "Maybe",          say: "Maybe." },
+    { icon: "⏰", label: "Later",          say: "Later, please." },
+    { icon: "▶️", label: "Now please",     say: "Now, please." },
+    { icon: "➕", label: "More",           say: "More, please." },
+    { icon: "➖", label: "Less",           say: "Less, please." },
+    { icon: "✋", label: "Stop",           say: "Please stop." },
+    { icon: "⏸️", label: "Wait a moment",  say: "Wait a moment, please." },
+    { icon: "✅", label: "That's good",    say: "That's good. Thank you." },
+    { icon: "🏁", label: "All done",       say: "I'm all done." },
+    { icon: "🔁", label: "Ask me again",   say: "Please ask me the question again." },
+    { icon: "☝️", label: "Almost",         say: "Almost. Keep going." },
+    { icon: "👍", label: "The first one",  say: "The first one." },
+    { icon: "👆", label: "The second one", say: "The second one." },
+    { icon: "🙅", label: "Neither",        say: "Neither one." },
+    { icon: "🤲", label: "Both",           say: "Both, please." },
+    { icon: "⌨️", label: "Let me type it", say: "Give me a moment. I'll type it out." },
+  ];
+
+  /* ── Speech ── */
+  const lastPhraseEl = document.getElementById("lastPhrase");
+  const repeatBtn = document.getElementById("repeatBtn");
+  let lastSaid = "";
+  let voice = null;
+
+  function pickVoice() {
+    const voices = speechSynthesis.getVoices();
+    if (!voices.length) return;
+    voice =
+      voices.find(v => /en/i.test(v.lang) && /Samantha|Google US English|Natural|Aria|Jenny/i.test(v.name)) ||
+      voices.find(v => /^en/i.test(v.lang) && v.localService) ||
+      voices.find(v => /^en/i.test(v.lang)) ||
+      voices[0];
+  }
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+
+  function speak(text, btn) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) u.voice = voice;
+    u.rate = 0.95;
+    if (btn) {
+      btn.classList.add("speaking");
+      u.onend = () => btn.classList.remove("speaking");
+      u.onerror = () => btn.classList.remove("speaking");
+    }
+    speechSynthesis.speak(u);
+    lastSaid = text;
+    lastPhraseEl.textContent = "\u201C" + text + "\u201D";
+    lastPhraseEl.classList.remove("empty");
+    repeatBtn.classList.add("show");
+    if (navigator.vibrate) navigator.vibrate(30);
+  }
+  repeatBtn.addEventListener("click", () => { if (lastSaid) speak(lastSaid, null); });
+
+  /* ── Screens & tabs ── */
+  const screens = {
+    home: document.getElementById("homeScreen"),
+    followup: document.getElementById("followupScreen"),
+    answers: document.getElementById("answersScreen"),
+    type: document.getElementById("typeScreen"),
+  };
+  const tabs = {
+    home: document.getElementById("tabHome"),
+    answers: document.getElementById("tabAnswers"),
+    type: document.getElementById("tabType"),
+  };
+  function show(name) {
+    Object.values(screens).forEach(s => s.classList.remove("active"));
+    screens[name].classList.add("active");
+    Object.values(tabs).forEach(t => t.classList.remove("active"));
+    if (tabs[name]) tabs[name].classList.add("active");
+    if (name === "followup") tabs.home.classList.add("active");
+  }
+  tabs.home.addEventListener("click", () => show("home"));
+  tabs.answers.addEventListener("click", () => show("answers"));
+  tabs.type.addEventListener("click", () => show("type"));
+
+  /* ── Build home grid ── */
+  const homeGrid = document.getElementById("homeGrid");
+  const fuGrid = document.getElementById("fuGrid");
+  const fuTitle = document.getElementById("fuTitle");
+  document.getElementById("fuBack").addEventListener("click", () => show("home"));
+
+  function makeBtn(p, cat, onClick, hasMore) {
+    const b = document.createElement("button");
+    b.className = "phrase c-" + cat;
+    b.innerHTML =
+      (hasMore ? '<span class="more-dot" aria-hidden="true">⋯</span>' : '') +
+      '<span class="icon" aria-hidden="true">' + p.icon + '</span>' +
+      '<span class="label">' + p.label + '</span>';
+    b.setAttribute("aria-label", p.say);
+    b.addEventListener("click", () => onClick(b));
+    return b;
+  }
+
+  PHRASES.forEach(p => {
+    const b = makeBtn(p, p.cat, (btn) => {
+      speak(p.say, btn);
+      if (p.followups) openFollowups(p);
+    }, !!p.followups);
+    homeGrid.appendChild(b);
+  });
+
+  function openFollowups(p) {
+    fuTitle.textContent = p.fuTitle || "More details";
+    fuGrid.innerHTML = "";
+    p.followups.forEach(f => {
+      fuGrid.appendChild(makeBtn(f, p.cat, (btn) => speak(f.say, btn), false));
+    });
+    show("followup");
+  }
+
+  document.getElementById("yesBtn").addEventListener("click", e => speak("Yes.", e.currentTarget));
+  document.getElementById("noBtn").addEventListener("click", e => speak("No.", e.currentTarget));
+
+  /* ── Answers grid ── */
+  const answersGrid = document.getElementById("answersGrid");
+  ANSWERS.forEach(a => {
+    answersGrid.appendChild(makeBtn(a, "answer", (btn) => speak(a.say, btn), false));
+  });
+
+  /* ── Type-to-speak keyboard ── */
+  const typedText = document.getElementById("typedText");
+  const kb = document.getElementById("kb");
+  let typed = "";
+
+  const rows = [
+    ["Q","W","E","R","T","Y","U","I","O","P"],
+    ["A","S","D","F","G","H","J","K","L"],
+    ["Z","X","C","V","B","N","M"],
+  ];
+  rows.forEach(r => {
+    const row = document.createElement("div");
+    row.className = "kb-row";
+    r.forEach(k => {
+      const b = document.createElement("button");
+      b.textContent = k;
+      b.addEventListener("click", () => { typed += k.toLowerCase(); render(); });
+      row.appendChild(b);
+    });
+    kb.appendChild(row);
+  });
+  const lastRow = document.createElement("div");
+  lastRow.className = "kb-row";
+
+  const delBtn = document.createElement("button");
+  delBtn.textContent = "⌫";
+  delBtn.className = "delKey";
+  delBtn.setAttribute("aria-label", "Delete");
+  let delTimer = null;
+  delBtn.addEventListener("click", () => { typed = typed.slice(0, -1); render(); });
+  delBtn.addEventListener("pointerdown", () => {
+    delTimer = setTimeout(function repeatDel() {
+      typed = typed.slice(0, -1); render();
+      delTimer = setTimeout(repeatDel, 90);
+    }, 500);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev =>
+    delBtn.addEventListener(ev, () => clearTimeout(delTimer)));
+
+  const spaceBtn = document.createElement("button");
+  spaceBtn.textContent = "space";
+  spaceBtn.className = "wide";
+  spaceBtn.addEventListener("click", () => { typed += " "; render(); });
+
+  const clearBtn = document.createElement("button");
+  clearBtn.textContent = "Clear";
+  clearBtn.addEventListener("click", () => { typed = ""; render(); });
+
+  const speakKey = document.createElement("button");
+  speakKey.textContent = "Speak 🔊";
+  speakKey.className = "speakKey";
+  speakKey.addEventListener("click", () => { if (typed.trim()) speak(typed.trim(), null); });
+
+  lastRow.appendChild(delBtn);
+  lastRow.appendChild(spaceBtn);
+  lastRow.appendChild(clearBtn);
+  lastRow.appendChild(speakKey);
+  kb.appendChild(lastRow);
+
+  function render() { typedText.textContent = typed; }
+</script>
+</body>
+</html>
